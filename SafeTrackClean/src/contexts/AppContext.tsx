@@ -1,7 +1,10 @@
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
-import { AppContextType, User, HealthRecord, Threshold, Alert } from '../types';
+import { AppContextType, User, HealthRecord, Threshold, Alert, GoogleFitState } from '../types';
 import DatabaseService from '../database/DatabaseService';
 import AlertEngine from '../utils/AlertEngine';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import GoogleFitPermissionService from '../services/GoogleFitPermissionService';
+import GoogleFitSyncService from '../services/GoogleFitSyncService';
 
 interface AppState {
   user: User | null;
@@ -12,6 +15,7 @@ interface AppState {
   isLoading: boolean;
   error: string | null;
   isUserSetupComplete: boolean;
+  googleFit: GoogleFitState;
 }
 
 type AppAction =
@@ -25,7 +29,14 @@ type AppAction =
   | { type: 'TOGGLE_THEME' }
   | { type: 'SET_LOADING'; payload: boolean }
   | { type: 'SET_ERROR'; payload: string | null }
-  | { type: 'SET_USER_SETUP_COMPLETE'; payload: boolean };
+  | { type: 'SET_USER_SETUP_COMPLETE'; payload: boolean }
+  | { type: 'GOOGLE_FIT_CONNECT_START' }
+  | { type: 'GOOGLE_FIT_CONNECT_SUCCESS' }
+  | { type: 'GOOGLE_FIT_CONNECT_ERROR'; payload: string }
+  | { type: 'GOOGLE_FIT_SYNC_START' }
+  | { type: 'GOOGLE_FIT_SYNC_SUCCESS'; payload: { timestamp: string; count: number } }
+  | { type: 'GOOGLE_FIT_SYNC_ERROR'; payload: string }
+  | { type: 'GOOGLE_FIT_DISCONNECT' };
 
 const initialState: AppState = {
   user: null,
@@ -36,6 +47,14 @@ const initialState: AppState = {
   isLoading: false,
   error: null,
   isUserSetupComplete: false,
+  googleFit: {
+    connected: false,
+    lastSync: null,
+    syncInProgress: false,
+    syncError: null,
+    autoSyncEnabled: true,
+    totalSyncedRecords: 0,
+  },
 };
 
 function appReducer(state: AppState, action: AppAction): AppState {
@@ -75,6 +94,71 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, error: action.payload };
     case 'SET_USER_SETUP_COMPLETE':
       return { ...state, isUserSetupComplete: action.payload };
+    case 'GOOGLE_FIT_CONNECT_START':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...state.googleFit, 
+          syncInProgress: true, 
+          syncError: null 
+        } 
+      };
+    case 'GOOGLE_FIT_CONNECT_SUCCESS':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...state.googleFit, 
+          connected: true, 
+          syncInProgress: false,
+          syncError: null 
+        } 
+      };
+    case 'GOOGLE_FIT_CONNECT_ERROR':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...state.googleFit, 
+          connected: false, 
+          syncInProgress: false,
+          syncError: action.payload 
+        } 
+      };
+    case 'GOOGLE_FIT_SYNC_START':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...state.googleFit, 
+          syncInProgress: true,
+          syncError: null 
+        } 
+      };
+    case 'GOOGLE_FIT_SYNC_SUCCESS':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...state.googleFit, 
+          syncInProgress: false,
+          lastSync: action.payload.timestamp,
+          totalSyncedRecords: state.googleFit.totalSyncedRecords + action.payload.count,
+          syncError: null 
+        } 
+      };
+    case 'GOOGLE_FIT_SYNC_ERROR':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...state.googleFit, 
+          syncInProgress: false,
+          syncError: action.payload 
+        } 
+      };
+    case 'GOOGLE_FIT_DISCONNECT':
+      return { 
+        ...state, 
+        googleFit: { 
+          ...initialState.googleFit 
+        } 
+      };
     default:
       return state;
   }
@@ -240,6 +324,92 @@ export function AppProvider({ children }: AppProviderProps) {
     dispatch({ type: 'TOGGLE_THEME' });
   };
 
+  const connectGoogleFit = async () => {
+    try {
+      dispatch({ type: 'GOOGLE_FIT_CONNECT_START' });
+      
+      // 步骤1: 申请权限
+      const permissionResult = await GoogleFitPermissionService.requestPermissions();
+      if (!permissionResult.granted) {
+        throw new Error(permissionResult.error || '权限申请失败');
+      }
+      
+      // 步骤2: 执行首次同步
+      const syncService = GoogleFitSyncService.getInstance();
+      const syncResult = await syncService.performInitialSync();
+      
+      // 步骤3: 保存连接状态
+      await AsyncStorage.setItem('googleFitEnabled', 'true');
+      
+      dispatch({ type: 'GOOGLE_FIT_CONNECT_SUCCESS' });
+      dispatch({ 
+        type: 'GOOGLE_FIT_SYNC_SUCCESS', 
+        payload: { 
+          timestamp: syncResult.timestamp, 
+          count: syncResult.count 
+        } 
+      });
+      
+      // 重新加载健康记录以包含同步的数据
+      if (state.user) {
+        await loadUserData(state.user.id);
+      }
+      
+    } catch (error) {
+      console.error('Google Fit连接失败:', error);
+      const errorMessage = error instanceof Error ? error.message : '连接失败';
+      dispatch({ 
+        type: 'GOOGLE_FIT_CONNECT_ERROR', 
+        payload: errorMessage 
+      });
+      throw error;
+    }
+  };
+
+  const disconnectGoogleFit = async () => {
+    try {
+      // 清除本地存储
+      await AsyncStorage.removeItem('googleFitEnabled');
+      await AsyncStorage.removeItem('lastGoogleFitSync');
+      
+      dispatch({ type: 'GOOGLE_FIT_DISCONNECT' });
+      
+    } catch (error) {
+      console.error('Google Fit断开失败:', error);
+    }
+  };
+
+  const syncGoogleFitData = async () => {
+    try {
+      dispatch({ type: 'GOOGLE_FIT_SYNC_START' });
+      
+      const syncService = GoogleFitSyncService.getInstance();
+      const syncResult = await syncService.performIncrementalSync();
+      
+      dispatch({ 
+        type: 'GOOGLE_FIT_SYNC_SUCCESS', 
+        payload: { 
+          timestamp: syncResult.timestamp, 
+          count: syncResult.count 
+        } 
+      });
+      
+      // 重新加载健康记录
+      if (state.user) {
+        await loadUserData(state.user.id);
+      }
+      
+    } catch (error) {
+      console.error('Google Fit同步失败:', error);
+      const errorMessage = error instanceof Error ? error.message : '同步失败';
+      dispatch({ 
+        type: 'GOOGLE_FIT_SYNC_ERROR', 
+        payload: errorMessage 
+      });
+      throw error;
+    }
+  };
+
   const contextValue: AppContextType = {
     ...state,
     setUser,
@@ -248,6 +418,9 @@ export function AppProvider({ children }: AppProviderProps) {
     acknowledgeAlert,
     toggleTheme,
     createUserProfile,
+    connectGoogleFit,
+    disconnectGoogleFit,
+    syncGoogleFitData,
   };
 
   return (

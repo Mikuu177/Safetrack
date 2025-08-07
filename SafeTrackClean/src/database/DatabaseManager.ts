@@ -66,6 +66,8 @@ class DatabaseManager {
         timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
         exercise_type TEXT,
         duration INTEGER,
+        data_source TEXT DEFAULT 'manual',
+        google_fit_id TEXT UNIQUE,
         FOREIGN KEY (user_id) REFERENCES users (id)
       );
     `;

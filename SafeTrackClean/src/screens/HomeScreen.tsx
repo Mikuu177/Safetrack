@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useApp } from '../contexts/AppContext';
 import { lightTheme, darkTheme } from '../utils/theme';
+import DataSourceBadge from '../components/DataSourceBadge';
 
 export default function HomeScreen({ navigation }: any) {
   const { user, healthRecords, alerts, isDarkMode } = useApp();
@@ -114,9 +115,16 @@ export default function HomeScreen({ navigation }: any) {
               </View>
             )}
             
-            <Text style={[styles.timestamp, { color: theme.textSecondary }]}>
-              Recorded: {formatDateTime(latestRecord.timestamp)}
-            </Text>
+            <View style={styles.recordFooter}>
+              <Text style={[styles.timestamp, { color: theme.textSecondary }]}>
+                Recorded: {formatDateTime(latestRecord.timestamp)}
+              </Text>
+              <DataSourceBadge 
+                source={latestRecord.dataSource} 
+                isDarkMode={isDarkMode}
+                size="medium"
+              />
+            </View>
           </View>
         ) : (
           <View style={styles.noDataContainer}>
@@ -265,9 +273,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   timestamp: {
-    fontSize: 14,
-    marginTop: 12,
-    textAlign: 'center',
+    fontSize: 12,
+    fontStyle: 'italic',
+    flex: 1,
+  },
+  recordFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
   },
   noDataContainer: {
     alignItems: 'center',

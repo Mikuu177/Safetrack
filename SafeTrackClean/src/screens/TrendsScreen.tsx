@@ -10,6 +10,7 @@ import {
 import { LineChart } from 'react-native-chart-kit';
 import { useApp } from '../contexts/AppContext';
 import { lightTheme, darkTheme } from '../utils/theme';
+import DataSourceBadge from '../components/DataSourceBadge';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -297,13 +298,18 @@ export default function TrendsScreen() {
           
           {filteredRecords.slice(-5).reverse().map((record) => (
             <View key={record.id} style={[styles.recordRow, { borderBottomColor: theme.border }]}>
-              <View>
+              <View style={styles.recordLeft}>
                 <Text style={[styles.recordDate, { color: theme.text }]}>
                   {new Date(record.timestamp).toLocaleDateString()}
                 </Text>
                 <Text style={[styles.recordTime, { color: theme.textSecondary }]}>
                   {new Date(record.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </Text>
+                <DataSourceBadge 
+                  source={record.dataSource} 
+                  isDarkMode={isDarkMode}
+                  size="small"
+                />
               </View>
               <View style={styles.recordValues}>
                 <Text style={[styles.recordValue, { color: theme.text }]}>
@@ -439,6 +445,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
+  },
+  recordLeft: {
+    flex: 1,
   },
   recordDate: {
     fontSize: 14,

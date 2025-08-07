@@ -80,8 +80,17 @@ class DatabaseService {
   async addHealthRecord(record: Omit<HealthRecord, 'id' | 'timestamp'>): Promise<number> {
     const db = await this.dbManager.getDatabase();
     const result = await db.executeSql(
-      'INSERT INTO health_records (user_id, heart_rate, blood_pressure_systolic, blood_pressure_diastolic, exercise_type, duration) VALUES (?, ?, ?, ?, ?, ?)',
-      [record.userId, record.heartRate, record.bloodPressureSystolic, record.bloodPressureDiastolic, record.exerciseType, record.duration]
+      'INSERT INTO health_records (user_id, heart_rate, blood_pressure_systolic, blood_pressure_diastolic, exercise_type, duration, data_source, google_fit_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        record.userId, 
+        record.heartRate, 
+        record.bloodPressureSystolic, 
+        record.bloodPressureDiastolic, 
+        record.exerciseType, 
+        record.duration,
+        record.dataSource || 'manual',
+        record.googleFitId || null
+      ]
     );
     return result[0].insertId;
   }
@@ -105,6 +114,8 @@ class DatabaseService {
         timestamp: row.timestamp,
         exerciseType: row.exercise_type,
         duration: row.duration,
+        dataSource: row.data_source || 'manual',
+        googleFitId: row.google_fit_id,
       });
     }
     return records;
@@ -113,6 +124,15 @@ class DatabaseService {
   async getLatestHealthRecord(userId: number): Promise<HealthRecord | null> {
     const records = await this.getHealthRecordsByUserId(userId, 1);
     return records.length > 0 ? records[0] : null;
+  }
+
+  async checkRecordExistsByGoogleFitId(googleFitId: string): Promise<boolean> {
+    const db = await this.dbManager.getDatabase();
+    const result = await db.executeSql(
+      'SELECT COUNT(*) as count FROM health_records WHERE google_fit_id = ?',
+      [googleFitId]
+    );
+    return result[0].rows.item(0).count > 0;
   }
 
   // Thresholds operations

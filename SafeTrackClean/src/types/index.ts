@@ -17,6 +17,8 @@ export interface HealthRecord {
   timestamp: string;
   exerciseType?: string;
   duration?: number;
+  dataSource?: 'manual' | 'google_fit';
+  googleFitId?: string;
 }
 
 export interface Threshold {
@@ -40,6 +42,15 @@ export interface Alert {
   isAcknowledged: boolean;
 }
 
+export interface GoogleFitState {
+  connected: boolean;
+  lastSync: string | null;
+  syncInProgress: boolean;
+  syncError: string | null;
+  autoSyncEnabled: boolean;
+  totalSyncedRecords: number;
+}
+
 export interface AppContextType {
   user: User | null;
   healthRecords: HealthRecord[];
@@ -49,10 +60,14 @@ export interface AppContextType {
   isLoading: boolean;
   error: string | null;
   isUserSetupComplete: boolean;
+  googleFit: GoogleFitState;
   setUser: (user: User | null) => void;
   addHealthRecord: (record: Omit<HealthRecord, 'id' | 'timestamp'>) => void;
   updateThresholds: (thresholds: Threshold[]) => void;
   acknowledgeAlert: (alertId: number) => void;
   toggleTheme: () => void;
   createUserProfile: (profile: Omit<User, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  connectGoogleFit: () => Promise<void>;
+  disconnectGoogleFit: () => Promise<void>;
+  syncGoogleFitData: () => Promise<void>;
 }

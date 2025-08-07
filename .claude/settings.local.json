@@ -49,7 +49,9 @@
       "Bash(.\\gradlew.bat build:*)",
       "Bash(\"./gradlew.bat\" assembleDebug --info)",
       "Bash(.gradlew assembleDebug --stacktrace)",
-      "Bash(.gradlew:*)"
+      "Bash(.gradlew:*)",
+      "Bash(gradlew:*)",
+      "Bash(node:*)"
     ],
     "deny": []
   }

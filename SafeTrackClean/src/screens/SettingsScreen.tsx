@@ -13,6 +13,8 @@ import {
 import { useApp } from '../contexts/AppContext';
 import { lightTheme, darkTheme } from '../utils/theme';
 import AlertEngine from '../utils/AlertEngine';
+import GoogleFitPermissionService from '../services/GoogleFitPermissionService';
+import GoogleFitSyncService from '../services/GoogleFitSyncService';
 
 const MEDICAL_CONDITIONS = [
   'Hypertension',
@@ -27,7 +29,17 @@ const MEDICAL_CONDITIONS = [
 const GENDERS = ['male', 'female', 'other'];
 
 export default function SettingsScreen() {
-  const { user, thresholds, updateThresholds, isDarkMode, toggleTheme } = useApp();
+  const { 
+    user, 
+    thresholds, 
+    updateThresholds, 
+    isDarkMode, 
+    toggleTheme, 
+    googleFit,
+    connectGoogleFit,
+    disconnectGoogleFit,
+    syncGoogleFitData 
+  } = useApp();
   const theme = isDarkMode ? darkTheme : lightTheme;
 
   const [editingProfile, setEditingProfile] = useState(false);
@@ -198,6 +210,61 @@ export default function SettingsScreen() {
     } else {
       setMedicalConditions([...medicalConditions, condition]);
     }
+  };
+
+  const handleGoogleFitToggle = async (enabled: boolean) => {
+    if (enabled) {
+      try {
+        await connectGoogleFit();
+        Alert.alert(
+          '连接成功！',
+          `Google Fit已连接，已同步${googleFit.totalSyncedRecords}条心率记录`,
+          [{ text: '好的' }]
+        );
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : '无法连接到Google Fit';
+        Alert.alert(
+          '连接失败',
+          errorMessage,
+          [
+            { text: '取消', style: 'cancel' },
+            { text: '重试', onPress: () => handleGoogleFitToggle(true) }
+          ]
+        );
+      }
+    } else {
+      Alert.alert(
+        '断开Google Fit',
+        '这将停止自动同步，但已同步的数据会保留',
+        [
+          { text: '取消', style: 'cancel' },
+          { text: '断开', onPress: disconnectGoogleFit }
+        ]
+      );
+    }
+  };
+
+  const handleManualSync = async () => {
+    try {
+      await syncGoogleFitData();
+      Alert.alert('同步完成', '数据已更新');
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : '请稍后重试';
+      Alert.alert('同步失败', errorMessage);
+    }
+  };
+
+  const formatRelativeTime = (timestamp: string | null): string => {
+    if (!timestamp) return '从未同步';
+    
+    const now = Date.now();
+    const syncTime = new Date(timestamp).getTime();
+    const diffMinutes = Math.floor((now - syncTime) / (1000 * 60));
+    
+    if (diffMinutes < 1) return '刚刚';
+    if (diffMinutes < 60) return `${diffMinutes}分钟前`;
+    if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)}小时前`;
+    return `${Math.floor(diffMinutes / 1440)}天前`;
   };
 
   return (
@@ -460,6 +527,91 @@ export default function SettingsScreen() {
         )}
       </View>
 
+      {/* Google Fit Sync Section */}
+      <View style={[styles.section, { backgroundColor: theme.surface }]}>
+        <Text style={[styles.sectionTitle, { color: theme.text }]}>
+          🏃‍♂️ 数据同步
+        </Text>
+        <Text style={[styles.sectionDescription, { color: theme.textSecondary }]}>
+          连接Google Fit自动获取心率数据，无需手动输入
+        </Text>
+        
+        <View style={styles.settingRow}>
+          <View style={styles.settingLeft}>
+            <Text style={[styles.settingLabel, { color: theme.text }]}>
+              Google Fit同步
+            </Text>
+          </View>
+          <Switch
+            value={googleFit.connected}
+            onValueChange={handleGoogleFitToggle}
+            trackColor={{ false: theme.border, true: '#4285F4' }}
+            thumbColor={googleFit.connected ? '#ffffff' : theme.background}
+            disabled={googleFit.syncInProgress}
+          />
+        </View>
+        
+        {googleFit.connected && (
+          <View style={styles.googleFitStatus}>
+            {/* 连接状态 */}
+            <View style={styles.statusRow}>
+              <Text style={[styles.statusIcon, { color: '#4CAF50' }]}>✓</Text>
+              <Text style={[styles.statusText, { color: theme.text }]}>已连接</Text>
+            </View>
+            
+            {/* 最后同步时间 */}
+            {googleFit.lastSync && (
+              <Text style={[styles.syncInfo, { color: theme.textSecondary }]}>
+                最后同步: {formatRelativeTime(googleFit.lastSync)}
+              </Text>
+            )}
+            
+            {/* 同步统计 */}
+            <Text style={[styles.syncInfo, { color: theme.textSecondary }]}>
+              已同步 {googleFit.totalSyncedRecords} 条心率记录
+            </Text>
+            
+            {/* 同步进度 */}
+            {googleFit.syncInProgress && (
+              <View style={styles.syncProgress}>
+                <Text style={[styles.syncProgressText, { color: '#4285F4' }]}>
+                  正在同步...
+                </Text>
+              </View>
+            )}
+            
+            {/* 错误显示 */}
+            {googleFit.syncError && (
+              <View style={[styles.errorContainer, { backgroundColor: theme.error + '20' }]}>
+                <Text style={[styles.errorIcon, { color: theme.error }]}>⚠️</Text>
+                <Text style={[styles.errorText, { color: theme.error }]}>
+                  {googleFit.syncError}
+                </Text>
+                <TouchableOpacity 
+                  style={[styles.retryButton, { backgroundColor: theme.error }]}
+                  onPress={() => handleGoogleFitToggle(true)}
+                >
+                  <Text style={[styles.retryButtonText, { color: '#ffffff' }]}>
+                    重试
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            
+            {/* 手动同步按钮 */}
+            <TouchableOpacity 
+              style={[styles.manualSyncButton, { backgroundColor: '#4285F4' }]}
+              onPress={handleManualSync}
+              disabled={googleFit.syncInProgress}
+            >
+              <Text style={[styles.manualSyncText, { color: '#ffffff' }]}>
+                🔄 手动同步
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
       {/* App Settings */}
       <View style={[styles.section, { backgroundColor: theme.surface }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>
@@ -689,6 +841,79 @@ const styles = StyleSheet.create({
   },
   settingLabel: {
     fontSize: 16,
+  },
+  settingLeft: {
+    flex: 1,
+  },
+  sectionDescription: {
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  googleFitStatus: {
+    marginTop: 16,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  statusIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  statusText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  syncInfo: {
+    fontSize: 14,
+    marginBottom: 4,
+  },
+  syncProgress: {
+    marginVertical: 8,
+  },
+  syncProgressText: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  errorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 8,
+  },
+  errorIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 14,
+  },
+  retryButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  retryButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  manualSyncButton: {
+    marginTop: 12,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  manualSyncText: {
+    fontSize: 16,
+    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
