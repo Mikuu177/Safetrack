@@ -51,7 +51,9 @@
       "Bash(.gradlew assembleDebug --stacktrace)",
       "Bash(.gradlew:*)",
       "Bash(gradlew:*)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(timeout:*)",
+      "Bash(tasklist:*)"
     ],
     "deny": []
   }
