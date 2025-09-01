@@ -217,28 +217,28 @@ export default function SettingsScreen() {
       try {
         await connectGoogleFit();
         Alert.alert(
-          '连接成功！',
-          `Google Fit已连接，已同步${googleFit.totalSyncedRecords}条心率记录`,
-          [{ text: '好的' }]
+          'Connection Successful!',
+          `Google Fit connected, synced ${googleFit.totalSyncedRecords} heart rate records`,
+          [{ text: 'OK' }]
         );
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : '无法连接到Google Fit';
+        const errorMessage = error instanceof Error ? error.message : 'Unable to connect to Google Fit';
         Alert.alert(
-          '连接失败',
+          'Connection Failed',
           errorMessage,
           [
-            { text: '取消', style: 'cancel' },
-            { text: '重试', onPress: () => handleGoogleFitToggle(true) }
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Retry', onPress: () => handleGoogleFitToggle(true) }
           ]
         );
       }
     } else {
       Alert.alert(
-        '断开Google Fit',
-        '这将停止自动同步，但已同步的数据会保留',
+        'Disconnect Google Fit',
+        'This will stop automatic sync, but synced data will be kept',
         [
-          { text: '取消', style: 'cancel' },
-          { text: '断开', onPress: disconnectGoogleFit }
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Disconnect', onPress: disconnectGoogleFit }
         ]
       );
     }
@@ -247,24 +247,24 @@ export default function SettingsScreen() {
   const handleManualSync = async () => {
     try {
       await syncGoogleFitData();
-      Alert.alert('同步完成', '数据已更新');
+      Alert.alert('Sync Complete', 'Data has been updated');
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : '请稍后重试';
-      Alert.alert('同步失败', errorMessage);
+      const errorMessage = error instanceof Error ? error.message : 'Please try again later';
+      Alert.alert('Sync Failed', errorMessage);
     }
   };
 
   const formatRelativeTime = (timestamp: string | null): string => {
-    if (!timestamp) return '从未同步';
+    if (!timestamp) return 'Never synced';
     
     const now = Date.now();
     const syncTime = new Date(timestamp).getTime();
     const diffMinutes = Math.floor((now - syncTime) / (1000 * 60));
     
-    if (diffMinutes < 1) return '刚刚';
-    if (diffMinutes < 60) return `${diffMinutes}分钟前`;
-    if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)}小时前`;
-    return `${Math.floor(diffMinutes / 1440)}天前`;
+    if (diffMinutes < 1) return 'Just now';
+    if (diffMinutes < 60) return `${diffMinutes} min ago`;
+    if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)} hr ago`;
+    return `${Math.floor(diffMinutes / 1440)} days ago`;
   };
 
   return (
@@ -530,16 +530,16 @@ export default function SettingsScreen() {
       {/* Google Fit Sync Section */}
       <View style={[styles.section, { backgroundColor: theme.surface }]}>
         <Text style={[styles.sectionTitle, { color: theme.text }]}>
-          🏃‍♂️ 数据同步
+          🏃‍♂️ Data Sync
         </Text>
         <Text style={[styles.sectionDescription, { color: theme.textSecondary }]}>
-          连接Google Fit自动获取心率数据，无需手动输入
+          Connect Google Fit to automatically fetch heart rate data without manual input
         </Text>
         
         <View style={styles.settingRow}>
           <View style={styles.settingLeft}>
             <Text style={[styles.settingLabel, { color: theme.text }]}>
-              Google Fit同步
+              Google Fit Sync
             </Text>
           </View>
           <Switch
@@ -556,26 +556,26 @@ export default function SettingsScreen() {
             {/* 连接状态 */}
             <View style={styles.statusRow}>
               <Text style={[styles.statusIcon, { color: '#4CAF50' }]}>✓</Text>
-              <Text style={[styles.statusText, { color: theme.text }]}>已连接</Text>
+              <Text style={[styles.statusText, { color: theme.text }]}>Connected</Text>
             </View>
             
             {/* 最后同步时间 */}
             {googleFit.lastSync && (
               <Text style={[styles.syncInfo, { color: theme.textSecondary }]}>
-                最后同步: {formatRelativeTime(googleFit.lastSync)}
+                Last sync: {formatRelativeTime(googleFit.lastSync)}
               </Text>
             )}
             
             {/* 同步统计 */}
             <Text style={[styles.syncInfo, { color: theme.textSecondary }]}>
-              已同步 {googleFit.totalSyncedRecords} 条心率记录
+              Synced {googleFit.totalSyncedRecords} heart rate records
             </Text>
             
             {/* 同步进度 */}
             {googleFit.syncInProgress && (
               <View style={styles.syncProgress}>
                 <Text style={[styles.syncProgressText, { color: '#4285F4' }]}>
-                  正在同步...
+                  Syncing...
                 </Text>
               </View>
             )}
@@ -592,7 +592,7 @@ export default function SettingsScreen() {
                   onPress={() => handleGoogleFitToggle(true)}
                 >
                   <Text style={[styles.retryButtonText, { color: '#ffffff' }]}>
-                    重试
+                    Retry
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -605,7 +605,7 @@ export default function SettingsScreen() {
               disabled={googleFit.syncInProgress}
             >
               <Text style={[styles.manualSyncText, { color: '#ffffff' }]}>
-                🔄 手动同步
+                🔄 Manual Sync
               </Text>
             </TouchableOpacity>
           </View>

@@ -1,0 +1,10 @@
+Test File,Number of Cases,Description
+AlertEngine.test.ts,≈13,"In-depth validation of core algorithm logic, including personalized threshold calculation (boundary tests: e.g., 22-year-old female, 70-year-old male), conditional medical branches, and alert severity classification. Tests targeted boundary values (heart rate 40–220, normal blood pressure ranges) and logical combinations, ensuring compliance with medical standards."
+Performance.test.ts,≈4,"Verified benchmarking and resource usage, including response time and memory footprint, all checked against preset goals."
+AccuratePerformance.test.ts,≈3,"Conducted multiple performance runs, averaging results and performing variance analysis to eliminate JIT warm-up bias."
+ThesisVerification.test.ts,≈5,Validated key technical claims and indicators as described in this dissertation.
+Personalized Threshold Calculation,Multiple,"Covered multiple ages (22F, 70M) and gender differences, with combined medical conditions, boundary/combination testing."
+Alert Severity,Multiple,"Validated severity levels, dynamic message generation, and deviation calculation algorithms."
+Data Validation,Multiple,"Checked input boundaries (heart rate 40–220, blood pressure safe ranges), ensuring compliance with clinical guidelines."
+Performance Requirements,Multiple,"Verified <10 ms threshold calculation, <100 ms batch processing."
+Error Handling,Multiple,"Tested invalid inputs, nulls, and extreme boundaries."
